@@ -409,7 +409,12 @@ def find_contact_by_name(name: str) -> List[Dict[str, Any]]:
     
     return results
 
-def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
+def send_message(
+    recipient: str,
+    message: str,
+    group_chat: bool = False,
+    service: str = "iMessage",
+) -> str:
     """
     Send a message using the Messages app with improved contact resolution.
     
@@ -418,6 +423,7 @@ def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
                   Use "contact:N" to select the Nth contact from a previous ambiguous match
         message: Message text to send
         group_chat: Whether this is a group chat (uses chat ID instead of buddy)
+        service: Preferred service to use ("iMessage" or "SMS"/"RCS")
     
     Returns:
         Success or error message
@@ -440,7 +446,9 @@ def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
             
             # Get the selected contact
             contact = send_message.recent_matches[index]
-            return _send_message_to_recipient(contact['phone'], message, contact['name'], group_chat)
+            return _send_message_to_recipient(
+                contact['phone'], message, contact['name'], group_chat, service
+            )
         except (ValueError, IndexError) as e:
             return f"Error selecting contact: {str(e)}"
     
@@ -448,7 +456,9 @@ def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
     if all(c.isdigit() or c in '+- ()' for c in recipient):
         # Clean the phone number
         clean_number = ''.join(c for c in recipient if c.isdigit())
-        return _send_message_to_recipient(clean_number, message, group_chat=group_chat)
+        return _send_message_to_recipient(
+            clean_number, message, group_chat=group_chat, service=service
+        )
     
     # Try to find the contact by name
     contacts = find_contact_by_name(recipient)
@@ -459,7 +469,9 @@ def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
     if len(contacts) == 1:
         # Single match, use it
         contact = contacts[0]
-        return _send_message_to_recipient(contact['phone'], message, contact['name'], group_chat)
+        return _send_message_to_recipient(
+            contact['phone'], message, contact['name'], group_chat, service
+        )
     else:
         # Store the matches for later selection
         send_message.recent_matches = contacts
@@ -471,7 +483,13 @@ def send_message(recipient: str, message: str, group_chat: bool = False) -> str:
 # Initialize the static variable for recent matches
 send_message.recent_matches = []
 
-def _send_message_to_recipient(recipient: str, message: str, contact_name: str = None, group_chat: bool = False) -> str:
+def _send_message_to_recipient(
+    recipient: str,
+    message: str,
+    contact_name: str | None = None,
+    group_chat: bool = False,
+    service: str = "iMessage",
+) -> str:
     """
     Internal function to send a message to a specific recipient using file-based approach.
     
@@ -480,6 +498,7 @@ def _send_message_to_recipient(recipient: str, message: str, contact_name: str =
         message: Message text to send
         contact_name: Optional contact name for the success message
         group_chat: Whether this is a group chat
+        service: Preferred service to use ("iMessage" or "SMS"/"RCS")
     
     Returns:
         Success or error message
@@ -491,9 +510,16 @@ def _send_message_to_recipient(recipient: str, message: str, contact_name: str =
         with open(file_path, 'w') as f:
             f.write(message)
         
+        # Determine the service keyword for AppleScript
+        service_keyword = "SMS" if service.lower() in {"sms", "rcs"} else "iMessage"
+
         # Adjust the AppleScript command based on whether this is a group chat
         if not group_chat:
-            command = f'tell application "Messages" to send (read (POSIX file "{file_path}") as «class utf8») to buddy "{recipient}"'
+            command = (
+                "tell application \"Messages\" to send "
+                f"(read (POSIX file \"{file_path}\") as «class utf8») "
+                f"to buddy \"{recipient}\" of (1st service whose service type = {service_keyword})"
+            )
         else:
             command = f'tell application "Messages" to send (read (POSIX file "{file_path}") as «class utf8») to chat "{recipient}"'
         
@@ -509,14 +535,14 @@ def _send_message_to_recipient(recipient: str, message: str, contact_name: str =
         # Check result
         if result.startswith("Error:"):
             # Try fallback to direct method
-            return _send_message_direct(recipient, message, contact_name, group_chat)
+            return _send_message_direct(recipient, message, contact_name, group_chat, service)
         
         # Message sent successfully
         display_name = contact_name if contact_name else recipient
         return f"Message sent successfully to {display_name}"
     except Exception as e:
         # Try fallback method
-        return _send_message_direct(recipient, message, contact_name, group_chat)
+        return _send_message_direct(recipient, message, contact_name, group_chat, service)
 
 def get_contact_name(handle_id: int) -> str:
     """
@@ -902,20 +928,28 @@ def fuzzy_search_messages(
 
 
 def _send_message_direct(
-    recipient: str, message: str, contact_name: str = None, group_chat: bool = False
+    recipient: str,
+    message: str,
+    contact_name: str | None = None,
+    group_chat: bool = False,
+    service: str = "iMessage",
 ) -> str:
     """
     Fallback direct AppleScript method for sending messages.
+    Allows specifying the service (iMessage or SMS/RCS).
     """
     # Clean the inputs for AppleScript
     safe_message = message.replace('"', '\\"').replace('\\', '\\\\')
     safe_recipient = recipient.replace('"', '\\"')
     
+    # Determine the service keyword for AppleScript
+    service_keyword = "SMS" if service.lower() in {"sms", "rcs"} else "iMessage"
+
     # Different script based on group_chat flag
     if not group_chat:
         script = f'''
         tell application "Messages"
-            set targetService to 1st service whose service type = iMessage
+            set targetService to 1st service whose service type = {service_keyword}
             
             try
                 -- Try to get the existing buddy if possible
@@ -932,7 +966,7 @@ def _send_message_direct(
             on error errMsg
                 -- If getting buddy fails, try to create a new conversation
                 try
-                    set newMessage to send "{safe_message}" to "{safe_recipient}"
+                    set newMessage to send "{safe_message}" to "{safe_recipient}" using targetService
                     return "success"
                 on error errMsg2
                     -- Both methods failed
