@@ -4,7 +4,12 @@ Tests for the messages module
 import unittest
 from unittest.mock import patch, MagicMock
 
-from mac_messages_mcp.messages import run_applescript, get_messages_db_path, query_messages_db
+from mac_messages_mcp.messages import (
+    run_applescript,
+    get_messages_db_path,
+    query_messages_db,
+    _send_message_direct,
+)
 
 class TestMessages(unittest.TestCase):
     """Tests for the messages module"""
@@ -56,6 +61,17 @@ class TestMessages(unittest.TestCase):
         # Check results
         self.assertEqual(result, '/Users/testuser/Library/Messages/chat.db')
         mock_expanduser.assert_called_with('~')
+
+    @patch('mac_messages_mcp.messages.run_applescript')
+    def test_send_message_direct_sms(self, mock_run_applescript):
+        """Ensure SMS service is used when specified."""
+        mock_run_applescript.return_value = 'success'
+
+        result = _send_message_direct('1234567890', 'hi', service='SMS')
+
+        self.assertEqual(result, 'Message sent successfully to 1234567890')
+        script = mock_run_applescript.call_args[0][0]
+        self.assertIn('service type = SMS', script)
 
 if __name__ == '__main__':
     unittest.main() 

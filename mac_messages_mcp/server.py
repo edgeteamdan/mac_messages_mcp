@@ -55,7 +55,13 @@ def tool_get_recent_messages(ctx: Context, hours: int = 24, contact: str = None)
         return f"Error getting messages: {str(e)}"
 
 @mcp.tool()
-def tool_send_message(ctx: Context, recipient: str, message: str, group_chat: bool = False) -> str:
+def tool_send_message(
+    ctx: Context,
+    recipient: str,
+    message: str,
+    group_chat: bool = False,
+    service: str = "iMessage",
+) -> str:
     """
     Send a message using the Messages app.
     
@@ -64,12 +70,20 @@ def tool_send_message(ctx: Context, recipient: str, message: str, group_chat: bo
                   For example, "contact:1" selects the first contact from a previous search
         message: Message text to send
         group_chat: Whether to send to a group chat (uses chat ID instead of buddy)
+        service: Preferred service to use ("iMessage" or "SMS"/"RCS")
     """
-    logger.info(f"Sending message to: {recipient}, group_chat: {group_chat}")
+    logger.info(
+        f"Sending message to: {recipient}, group_chat: {group_chat}, service: {service}"
+    )
     try:
         # Ensure recipient is a string (handles numbers properly)
         recipient = str(recipient)
-        result = send_message(recipient=recipient, message=message, group_chat=group_chat)
+        result = send_message(
+            recipient=recipient,
+            message=message,
+            group_chat=group_chat,
+            service=service,
+        )
         return result
     except Exception as e:
         logger.error(f"Error in send_message: {str(e)}")

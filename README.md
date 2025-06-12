@@ -110,8 +110,12 @@ from mac_messages_mcp import get_recent_messages, send_message
 messages = get_recent_messages(hours=48)
 print(messages)
 
-# Send a message
-result = send_message(recipient="+1234567890", message="Hello from Mac Messages MCP!")
+# Send a message via SMS (use "iMessage" by default)
+result = send_message(
+    recipient="+1234567890",
+    message="Hello from Mac Messages MCP!",
+    service="SMS",
+)
 print(result)
 ```
 
