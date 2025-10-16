@@ -17,7 +17,7 @@ A Python bridge for interacting with the macOS Messages app using MCP (Multiple 
 
 - Read recent messages from the macOS Messages app
 - Filter messages by contact
-- Send new messages through iMessage
+- Send new messages through iMessage or RCS
 - Access messages via an API
 
 ## Prerequisites
@@ -110,14 +110,16 @@ from mac_messages_mcp import get_recent_messages, send_message
 messages = get_recent_messages(hours=48)
 print(messages)
 
-# Send a message via SMS (use "iMessage" by default)
+# Send a message via RCS (use "iMessage" by default)
 result = send_message(
     recipient="+1234567890",
     message="Hello from Mac Messages MCP!",
-    service="SMS",
+    service="RCS",
 )
 print(result)
 ```
+
+You can choose between iMessage, SMS, or RCS by setting the `service` parameter.
 
 ### As a Command-Line Tool
 

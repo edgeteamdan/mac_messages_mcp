@@ -73,5 +73,16 @@ class TestMessages(unittest.TestCase):
         script = mock_run_applescript.call_args[0][0]
         self.assertIn('service type = SMS', script)
 
+    @patch('mac_messages_mcp.messages.run_applescript')
+    def test_send_message_direct_rcs(self, mock_run_applescript):
+        """Ensure RCS service is used when specified."""
+        mock_run_applescript.return_value = 'success'
+
+        result = _send_message_direct('1234567890', 'hi', service='RCS')
+
+        self.assertEqual(result, 'Message sent successfully to 1234567890')
+        script = mock_run_applescript.call_args[0][0]
+        self.assertIn('service type = RCS', script)
+
 if __name__ == '__main__':
-    unittest.main() 
+    unittest.main()
