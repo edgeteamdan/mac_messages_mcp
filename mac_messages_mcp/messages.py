@@ -101,6 +101,24 @@ def normalize_phone_number(phone: str) -> str:
         return ""
     return ''.join(c for c in phone if c.isdigit())
 
+
+def _get_service_keyword(service: str | None) -> str:
+    """
+    Map a requested messaging service to the AppleScript service keyword.
+    """
+    if not service:
+        return "iMessage"
+
+    normalized = service.strip().lower()
+    if normalized == "imessage":
+        return "iMessage"
+    if normalized == "sms":
+        return "SMS"
+    if normalized == "rcs":
+        return "RCS"
+
+    return "iMessage"
+
 # Global cache for contacts map
 _CONTACTS_CACHE = None
 _LAST_CACHE_UPDATE = 0
@@ -423,7 +441,7 @@ def send_message(
                   Use "contact:N" to select the Nth contact from a previous ambiguous match
         message: Message text to send
         group_chat: Whether this is a group chat (uses chat ID instead of buddy)
-        service: Preferred service to use ("iMessage" or "SMS"/"RCS")
+        service: Preferred service to use ("iMessage", "SMS", or "RCS")
     
     Returns:
         Success or error message
@@ -498,7 +516,7 @@ def _send_message_to_recipient(
         message: Message text to send
         contact_name: Optional contact name for the success message
         group_chat: Whether this is a group chat
-        service: Preferred service to use ("iMessage" or "SMS"/"RCS")
+        service: Preferred service to use ("iMessage", "SMS", or "RCS")
     
     Returns:
         Success or error message
@@ -511,7 +529,7 @@ def _send_message_to_recipient(
             f.write(message)
         
         # Determine the service keyword for AppleScript
-        service_keyword = "SMS" if service.lower() in {"sms", "rcs"} else "iMessage"
+        service_keyword = _get_service_keyword(service)
 
         # Adjust the AppleScript command based on whether this is a group chat
         if not group_chat:
@@ -936,14 +954,14 @@ def _send_message_direct(
 ) -> str:
     """
     Fallback direct AppleScript method for sending messages.
-    Allows specifying the service (iMessage or SMS/RCS).
+    Allows specifying the service ("iMessage", "SMS", or "RCS").
     """
     # Clean the inputs for AppleScript
     safe_message = message.replace('"', '\\"').replace('\\', '\\\\')
     safe_recipient = recipient.replace('"', '\\"')
     
     # Determine the service keyword for AppleScript
-    service_keyword = "SMS" if service.lower() in {"sms", "rcs"} else "iMessage"
+    service_keyword = _get_service_keyword(service)
 
     # Different script based on group_chat flag
     if not group_chat:
